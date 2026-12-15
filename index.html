@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meow — Detective Moderation & Word Filter Bot (v5.6.2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0B0D12',
+            surface: '#131620',
+            discord: {
+              dark: '#111214',
+              card: '#232428',
+              embed: '#2B2D31',
+              blurple: '#5865F2',
+              blurpleHover: '#4752C4',
+              green: '#23A55A',
+              cyan: '#00E5FF',
+              gold: '#E5B85C',
+              red: '#D65454',
+              orange: '#DD9644',
+              purple: '#9B59B6',
+            }
+          },
+          animation: {
+            'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0B0D12;
+      color: #F2F3F5;
+      overflow-x: hidden;
+    }
+    .glass-panel {
+      background-color: #12151E;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background-color: #141823;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), border-color 0.2s ease;
+      will-change: transform;
+    }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(88, 101, 242, 0.5);
+    }
+    .grid-bg {
+      background-size: 48px 48px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    }
+    .glow-blurple {
+      box-shadow: 0 4px 18px rgba(88, 101, 242, 0.35);
+    }
+    .glow-blurple:hover {
+      box-shadow: 0 6px 24px rgba(88, 101, 242, 0.55);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0D12; }
+    ::-webkit-scrollbar-thumb { background: #262B3D; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5865F2; }
+  </style>
+</head>
+<body class="antialiased selection:bg-discord-blurple selection:text-white">
+
+  <!-- Lightweight Ambient Top Gradient (Zero Heavy Blur Filters) -->
+  <div class="pointer-events-none fixed inset-x-0 top-0 h-[460px] z-0 bg-[radial-gradient(ellipse_at_top,rgba(88,101,242,0.14),transparent_70%)]"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 1. Sticky Navbar -->
+  <header class="sticky top-0 z-40 bg-[#0E1017]/95 border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <a href="#" class="flex items-center gap-3 group shrink-0">
+        <div class="w-10 h-10 rounded-full bg-white p-0.5 ring-2 ring-discord-blurple/60 group-hover:ring-discord-cyan transition overflow-hidden shadow-md">
+          <!-- Inline Detective Cat PFP SVG -->
+          <svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Detective Meow Avatar">
+            <rect width="200" height="200" fill="#ffffff"/>
+            <!-- Ears -->
+            <path d="M42 88 L30 38 L78 56 Z" fill="#0d0d0f" stroke="#0d0d0f" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M46 80 L38 48 L70 60 Z" fill="#ffffff"/>
+            <path d="M158 88 L170 38 L122 56 Z" fill="#0d0d0f" stroke="#0d0d0f" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M154 80 L162 48 L130 60 Z" fill="#ffffff"/>
+            <!-- Cat Head -->
+            <ellipse cx="100" cy="108" rx="64" ry="52" fill="#0d0d0f"/>
+            <!-- Cheek Fur Tufts -->
+            <path d="M38 105 L24 112 L38 118 L26 126 L42 129" fill="#0d0d0f"/>
+            <path d="M162 105 L176 112 L162 118 L174 126 L158 129" fill="#0d0d0f"/>
+            <!-- Deerstalker Hat -->
+            <path d="M52 68 C58 24, 142 24, 148 68 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4.5"/>
+            <path d="M44 74 Q100 50 156 74 Q100 62 44 74 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4"/>
+            <!-- Hat Ribbons & Lines -->
+            <path d="M100 32 C84 18, 70 28, 86 36 C100 32, 100 32, 114 36 C130 28, 116 18, 100 32 Z" fill="none" stroke="#0d0d0f" stroke-width="4"/>
+            <path d="M78 36 Q72 52 72 64" fill="none" stroke="#0d0d0f" stroke-width="3.5"/>
+            <path d="M122 36 Q128 52 128 64" fill="none" stroke="#0d0d0f" stroke-width="3.5"/>
+            <!-- Happy Curved Eyes -->
+            <path d="M62 104 Q77 90 92 104" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M108 104 Q123 90 138 104" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+            <!-- Nose & Smiling Mouth -->
+            <polygon points="96,113 104,113 100,118" fill="#ffffff"/>
+            <path d="M90 120 Q100 136 110 120 Z" fill="#ffffff"/>
+            <!-- Whiskers -->
+            <path d="M48 114 L14 110 M48 122 L16 126" stroke="#0d0d0f" stroke-width="3" stroke-linecap="round"/>
+            <path d="M152 114 L186 110 M152 122 L184 126" stroke="#0d0d0f" stroke-width="3" stroke-linecap="round"/>
+            <!-- Detective Collar & Tie -->
+            <path d="M56 156 L82 146 L100 184 L118 146 L144 156 L154 195 L46 195 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4"/>
+            <polygon points="92,152 108,152 104,182 96,182" fill="#0d0d0f"/>
+            <!-- Magnifying Glass -->
+            <line x1="66" y1="164" x2="78" y2="195" stroke="#0d0d0f" stroke-width="8" stroke-linecap="round"/>
+            <circle cx="52" cy="142" r="26" fill="#ffffff" stroke="#0d0d0f" stroke-width="5"/>
+            <circle cx="52" cy="142" r="20" fill="none" stroke="#0d0d0f" stroke-width="2"/>
+            <line x1="42" y1="132" x2="54" y2="144" stroke="#0d0d0f" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Paw -->
+            <circle cx="72" cy="176" r="14" fill="#0d0d0f"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold text-lg tracking-tight text-white">Meow</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-discord-blurple text-white rounded">APP</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-mono leading-none">Flag Monitor &amp; Moderation v5.6.2</p>
+        </div>
+      </a>
+
+      <!-- Desktop Anchor Navigation -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+        <a href="#features" class="hover:text-white transition">Features</a>
+        <a href="#moderation" class="hover:text-discord-cyan transition">Moderation</a>
+        <a href="#live-demo" class="hover:text-discord-cyan transition">Live Filter</a>
+        <a href="#command-deck" class="hover:text-white transition">Command Deck</a>
+        <a href="#commands" class="hover:text-white transition">Commands</a>
+        <a href="#setup" class="hover:text-white transition">Setup</a>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2.5">
+        <a href="#commands" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-slate-300 transition">
+          <span class="w-2 h-2 rounded-full bg-discord-green"></span>
+          <span>/ &amp; &amp; Commands</span>
+        </a>
+
+        <a href="https://discord.com/oauth2/authorize?client_id=1581592027731198015&scope=bot%20applications.commands&permissions=8&integration_type=0" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white font-semibold text-sm transition glow-blurple">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 127.14 96.36"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+          <span>Add to Discord</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Hero Section with Discord Bot Profile Card Mockup -->
+  <section id="overview" class="relative z-10 grid-bg pt-12 pb-20 lg:pt-20 lg:pb-24 border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid lg:grid-cols-12 gap-12 items-center">
+        
+        <!-- Left Copy Column -->
+        <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-discord-blurple/15 border border-discord-blurple/30 text-discord-cyan text-xs font-semibold tracking-wide">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-discord-cyan opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-discord-cyan"></span>
+            </span>
+            <span>v5.6.2 • Multi-Language Flag Monitor &amp; Full Server Moderation</span>
+          </div>
+
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.1]">
+            Complete Moderation &amp; <span class="text-transparent bg-clip-text bg-gradient-to-r from-discord-blurple via-discord-cyan to-emerald-400">Multi-Language Guard</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+            <strong>Meow</strong> combines an ultra-fast <strong>Multi-Language Flag Monitor</strong> with a full suite of <strong>Server Moderation Tools</strong>. Scan messages across global scripts in real time, track character-level edit diffs &amp; deletions, and enforce bans, kicks, purges, warnings, and auto-escalating timeouts via Slash (<code class="text-indigo-300">/</code>) or Prefix (<code class="text-discord-gold">&amp;</code>) commands.
+          </p>
+
+          <!-- Primary & Secondary CTAs -->
+          <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
+            <a href="https://discord.com/oauth2/authorize?client_id=1581592027731198015&scope=bot%20applications.commands&permissions=8&integration_type=0" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-discord-blurple hover:bg-discord-blurpleHover text-white font-bold text-base transition glow-blurple">
+              <svg class="w-5 h-5 fill-current" viewBox="0 0 127.14 96.36"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+              <span>Invite Meow</span>
+            </a>
+
+            <a href="#live-demo" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-base transition">
+              <span>🧪 Try Multi-Language Filter</span>
+            </a>
+          </div>
+
+          <!-- Quick Telemetry Stats -->
+          <div class="grid grid-cols-3 gap-4 pt-4 max-w-lg mx-auto lg:mx-0">
+            <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div class="text-xl font-extrabold text-white font-mono">Multi-Lang</div>
+              <div class="text-xs text-slate-400">NFKC Unicode Filter</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div class="text-xl font-extrabold text-discord-cyan font-mono">Full Mod</div>
+              <div class="text-xs text-slate-400">Ban • Kick • Mute • Warn</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5">
+              <div class="text-xl font-extrabold text-discord-gold font-mono">40+ Cmds</div>
+              <div class="text-xs text-slate-400">Slash &amp; &amp; Prefix</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Authentic Discord Bot Profile Card Mockup -->
+        <div class="lg:col-span-5 flex justify-center">
+          <div class="w-full max-w-[390px] rounded-3xl bg-[#111214] border border-white/15 shadow-xl overflow-hidden">
+            
+            <!-- Banner: Cute Black Cat saying "MEOW" -->
+            <div class="relative h-36 bg-white overflow-hidden border-b border-black/10">
+              <svg viewBox="0 0 600 200" class="w-full h-full object-cover" xmlns="http://www.w3.org/2000/svg" aria-label="Meow Speech Bubble Banner">
+                <rect width="600" height="200" fill="#ffffff"/>
+                <!-- Speech Bubble -->
+                <path d="M135 28 C185 26, 215 62, 212 105 C209 148, 175 174, 132 172 C92 170, 68 138, 70 98 C72 56, 98 30, 135 28 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4.5"/>
+                <text x="141" y="109" font-family="Inter, Comic Sans MS, sans-serif" font-weight="800" font-size="30" fill="#0d0d0f" text-anchor="middle" letter-spacing="1">MEOW</text>
+                <!-- Smiling Black Cat Peeking from Bottom Right -->
+                <path d="M275 118 L242 64 L322 86 Z" fill="#0d0d0f"/>
+                <path d="M278 112 L254 76 L310 92 Z" fill="#ffffff"/>
+                <path d="M415 66 L464 8 L484 88 Z" fill="#0d0d0f"/>
+                <path d="M426 64 L458 24 L472 78 Z" fill="#ffffff"/>
+                <path d="M250 200 C252 135, 305 78, 385 74 C455 70, 505 122, 500 200 Z" fill="#0d0d0f"/>
+                <path d="M312 136 Q342 116 372 132" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+                <path d="M412 122 Q438 96 468 106" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+                <polygon points="392,138 404,136 399,145" fill="#ffffff"/>
+                <path d="M380 154 Q392 168 402 150 Q414 164 424 146" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+                <path d="M292 146 L235 142 M295 158 L238 166 M298 170 L246 186" stroke="#0d0d0f" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M475 128 L538 118 M478 140 L545 144 M475 152 L534 170" stroke="#0d0d0f" stroke-width="3.5" stroke-linecap="round"/>
+              </svg>
+
+              <div class="absolute top-3 right-3 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center text-xs">•••</div>
+            </div>
+
+            <!-- Profile Avatar + Online Status -->
+            <div class="px-5 pb-5 relative">
+              <div class="relative -mt-12 mb-3 inline-block">
+                <div class="w-24 h-24 rounded-full bg-white p-1 ring-[6px] ring-[#111214] overflow-hidden shadow-md">
+                  <svg viewBox="0 0 200 200" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="200" height="200" fill="#ffffff"/>
+                    <path d="M42 88 L30 38 L78 56 Z" fill="#0d0d0f" stroke="#0d0d0f" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M46 80 L38 48 L70 60 Z" fill="#ffffff"/>
+                    <path d="M158 88 L170 38 L122 56 Z" fill="#0d0d0f" stroke="#0d0d0f" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M154 80 L162 48 L130 60 Z" fill="#ffffff"/>
+                    <ellipse cx="100" cy="108" rx="64" ry="52" fill="#0d0d0f"/>
+                    <path d="M38 105 L24 112 L38 118 L26 126 L42 129" fill="#0d0d0f"/>
+                    <path d="M162 105 L176 112 L162 118 L174 126 L158 129" fill="#0d0d0f"/>
+                    <path d="M52 68 C58 24, 142 24, 148 68 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4.5"/>
+                    <path d="M44 74 Q100 50 156 74 Q100 62 44 74 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4"/>
+                    <path d="M100 32 C84 18, 70 28, 86 36 C100 32, 100 32, 114 36 C130 28, 116 18, 100 32 Z" fill="none" stroke="#0d0d0f" stroke-width="4"/>
+                    <path d="M78 36 Q72 52 72 64" fill="none" stroke="#0d0d0f" stroke-width="3.5"/>
+                    <path d="M122 36 Q128 52 128 64" fill="none" stroke="#0d0d0f" stroke-width="3.5"/>
+                    <path d="M62 104 Q77 90 92 104" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M108 104 Q123 90 138 104" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+                    <polygon points="96,113 104,113 100,118" fill="#ffffff"/>
+                    <path d="M90 120 Q100 136 110 120 Z" fill="#ffffff"/>
+                    <path d="M48 114 L14 110 M48 122 L16 126" stroke="#0d0d0f" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M152 114 L186 110 M152 122 L184 126" stroke="#0d0d0f" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M56 156 L82 146 L100 184 L118 146 L144 156 L154 195 L46 195 Z" fill="#ffffff" stroke="#0d0d0f" stroke-width="4"/>
+                    <polygon points="92,152 108,152 104,182 96,182" fill="#0d0d0f"/>
+                    <line x1="66" y1="164" x2="78" y2="195" stroke="#0d0d0f" stroke-width="8" stroke-linecap="round"/>
+                    <circle cx="52" cy="142" r="26" fill="#ffffff" stroke="#0d0d0f" stroke-width="5"/>
+                    <circle cx="52" cy="142" r="20" fill="none" stroke="#0d0d0f" stroke-width="2"/>
+                    <line x1="42" y1="132" x2="54" y2="144" stroke="#0d0d0f" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="72" cy="176" r="14" fill="#0d0d0f"/>
+                  </svg>
+                </div>
+                <span class="absolute bottom-1 right-1 w-6 h-6 rounded-full bg-discord-green ring-[4px] ring-[#111214]" title="Online"></span>
+              </div>
+
+              <!-- Name & Badges -->
+              <div class="mb-3">
+                <div class="flex items-center gap-2">
+                  <h2 class="text-2xl font-extrabold text-white">Meow</h2>
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-discord-blurple text-[11px] font-bold text-white">
+                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                    APP
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 text-sm text-slate-400 mt-0.5">
+                  <span class="font-medium text-slate-300">Meow#4649</span>
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-[10px]">&lt;/&gt;</span>
+                </div>
+              </div>
+
+              <!-- Action Row inside Discord Card -->
+              <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <a href="https://discord.com/oauth2/authorize?client_id=1581592027731198015&scope=bot%20applications.commands&permissions=8&integration_type=0" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white font-semibold text-sm transition">
+                  <span>+ Add App</span>
+                </a>
+                <a href="#command-deck" class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#2B2D31] hover:bg-[#35373C] text-slate-200 font-semibold text-sm transition">
+                  <span>🎛️ Live Deck</span>
+                </a>
+              </div>
+
+              <!-- Watching Activity Box -->
+              <div class="p-3 rounded-xl bg-[#1E1F22] border border-white/5 mb-3">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Watching</div>
+                <div class="text-sm font-semibold text-white flex items-center gap-1.5">
+                  <span>Meow on duty 🕵️</span>
+                </div>
+              </div>
+
+              <!-- Bio & Quick Commands Box -->
+              <div class="p-3.5 rounded-xl bg-[#1E1F22] border border-white/5 space-y-3">
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Bio</div>
+                  <p class="text-xs text-slate-300 leading-relaxed">
+                    Multi-language automated moderation &amp; word filter for your server.<br/>
+                    Detects flagged messages in real-time, logs edits/deletes, and powers full staff moderation.
+                  </p>
+                </div>
+
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Quick Commands:</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button onclick="copyCommand('/help')" class="px-2 py-1 rounded bg-discord-blurple/20 hover:bg-discord-blurple/35 text-indigo-300 font-mono text-xs font-semibold transition cursor-pointer">/help</button>
+                    <button onclick="copyCommand('/settings')" class="px-2 py-1 rounded bg-discord-blurple/20 hover:bg-discord-blurple/35 text-indigo-300 font-mono text-xs font-semibold transition cursor-pointer">/settings</button>
+                    <button onclick="copyCommand('/kick')" class="px-2 py-1 rounded bg-discord-blurple/20 hover:bg-discord-blurple/35 text-indigo-300 font-mono text-xs font-semibold transition cursor-pointer">/kick</button>
+                    <button onclick="copyCommand('/ban')" class="px-2 py-1 rounded bg-discord-blurple/20 hover:bg-discord-blurple/35 text-indigo-300 font-mono text-xs font-semibold transition cursor-pointer">/ban</button>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>Dual Mode: <code class="text-slate-300">/</code> &amp; <code class="text-slate-300">&amp;</code></span>
+                  <span>v5.6.2</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Dual Core Pillars: Flag Monitor + Full Server Moderation -->
+  <section id="features" class="relative z-10 py-20 lg:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-3xl mx-auto mb-14">
+      <span class="text-xs font-bold uppercase tracking-widest text-discord-cyan">Two Engines in One Bot</span>
+      <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Flag Monitor + Complete Server Moderation</h2>
+      <p class="mt-3 text-slate-400 text-sm sm:text-base">
+        Not just a profanity filter—Meow replaces multiple moderation bots with real-time multi-language detection, forensic audit logging, and full staff enforcement tools.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Card 1 -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-discord-blurple/20 border border-discord-blurple/30 text-discord-blurple flex items-center justify-center text-xl mb-4">🌐</div>
+          <h3 class="text-lg font-bold text-white mb-2">Multi-Language Detection Engine</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            NFKC Unicode normalization strips invisible zero-width characters, homoglyphs, and symbols across multiple languages &amp; scripts. Supports context-aware phrase triggers plus server-specific whole-word 🔒 and substring 🔓 keyword rules.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-mono text-slate-400">
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">NFKC</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">Multi-Script</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">Custom KW</span>
+        </div>
+      </div>
+
+      <!-- Card 2 -->
+      <div id="moderation" class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-discord-red/20 border border-discord-red/30 text-discord-red flex items-center justify-center text-xl mb-4">🔨</div>
+          <h3 class="text-lg font-bold text-white mb-2">Full Moderation Suite</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Execute <code class="text-red-300">/ban</code>, <code class="text-red-300">/kick</code>, <code class="text-red-300">/timeout</code>, <code class="text-red-300">/warn</code>, <code class="text-red-300">/purge</code>, and <code class="text-red-300">/unflag</code> with full permission &amp; role-hierarchy protection—or use instant <code class="text-discord-gold">&amp;</code> prefix shortcuts in chat.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex flex-wrap gap-1.5 text-[11px] font-mono">
+          <span class="px-2 py-0.5 rounded bg-discord-red/15 text-red-300">/ban &amp;ban</span>
+          <span class="px-2 py-0.5 rounded bg-discord-red/15 text-red-300">/kick &amp;kick</span>
+          <span class="px-2 py-0.5 rounded bg-discord-red/15 text-red-300">/purge &amp;purge</span>
+        </div>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-4">⚡</div>
+          <h3 class="text-lg font-bold text-white mb-2">Escalating Auto-Punishments</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Automatically deletes flagged messages, logs persistent member warnings in SQLite, and applies smart escalating Discord timeouts when repeat offenders cross your configurable warn limit.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex flex-wrap gap-1.5 text-[11px] font-mono">
+          <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">3w → 5m</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">5w → 30m</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">7w → 6h</span>
+          <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">10w → 24h</span>
+        </div>
+      </div>
+
+      <!-- Card 4 -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-discord-orange/20 border border-discord-orange/30 text-discord-orange flex items-center justify-center text-xl mb-4">🔍</div>
+          <h3 class="text-lg font-bold text-white mb-2">Comprehensive Audit &amp; Edit Diffs</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Catches post-send edits using character-level diffs (<span class="underline">Before</span> vs <span class="underline">After</span>). Also logs message deletions, member joins/leaves, role creations/deletions, kicks, bans, and timeouts into your Audit channel.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-mono text-slate-400">
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">Char Diff</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">Audit Events</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">/flag-history</span>
+        </div>
+      </div>
+
+      <!-- Card 5 -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-discord-purple/20 border border-discord-purple/30 text-purple-400 flex items-center justify-center text-xl mb-4">🎛️</div>
+          <h3 class="text-lg font-bold text-white mb-2">Interactive Command Deck</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Configure every module inside Discord with <code class="text-purple-300">/settings</code>. Switch across <strong>Overview</strong>, <strong>Channels</strong>, <strong>Punishment</strong>, and <strong>Keywords</strong> tabs or deploy 1-click presets like <em>Log-Only Stealth</em> or <em>Strict Mode</em>.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-mono text-slate-400">
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">LayoutView</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">1-Click Presets</span>
+        </div>
+      </div>
+
+      <!-- Card 6 -->
+      <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <div class="w-11 h-11 rounded-xl bg-discord-cyan/20 border border-discord-cyan/30 text-discord-cyan flex items-center justify-center text-xl mb-4">📊</div>
+          <h3 class="text-lg font-bold text-white mb-2">Weekly Leaderboards &amp; Exemptions</h3>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Automated weekly reports posted to your announcement channel with locale-detected timezones across 20+ global regions. Whitelist channels or exempt trusted staff roles effortlessly.
+          </p>
+        </div>
+        <div class="mt-5 pt-4 border-t border-white/5 flex items-center gap-2 text-xs font-mono text-slate-400">
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">/counts</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">/whitelist-channel</span>
+          <span class="px-2 py-0.5 rounded bg-white/5 text-slate-200">/exempt-role</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Interactive Live Multi-Language Filter & Embed Sandbox -->
+  <section id="live-demo" class="relative z-10 py-20 bg-surface/60 border-y border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <span class="text-xs font-bold uppercase tracking-widest text-discord-cyan">Interactive Multi-Language Sandbox</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Test Meow’s Filter Live</h2>
+        <p class="mt-3 text-slate-400 text-sm sm:text-base">
+          Test messages across multiple languages, Unicode/symbol bypasses, sneaky message edits, or custom server keywords to preview Meow’s exact Discord log output.
+        </p>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-8 items-start">
+        <!-- Left Input Controls -->
+        <div class="lg:col-span-6 glass-panel rounded-2xl p-6 space-y-5">
+          <!-- Mode Toggle: New Message, Flag Edit, Audit Delete, Audit Edit -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Simulation Mode</span>
+            <div class="grid grid-cols-2 sm:inline-flex rounded-lg bg-obsidian p-1 border border-white/10 gap-1">
+              <button id="mode-single-btn" onclick="setSandboxMode('single')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-discord-blurple text-white transition cursor-pointer">New Message</button>
+              <button id="mode-edit-btn" onclick="setSandboxMode('edit')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">Flag Edit</button>
+              <button id="mode-audit-del-btn" onclick="setSandboxMode('audit_delete')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">Audit Delete</button>
+              <button id="mode-audit-edit-btn" onclick="setSandboxMode('audit_edit')" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">Audit Edit</button>
+            </div>
+          </div>
+
+          <!-- Multi-Language & Audit Sample Chips -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-2">Live Event &amp; Multi-Language Presets:</label>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="loadSample('clean')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-medium transition cursor-pointer">✨ Clean Multi-Lang</button>
+              <button onclick="loadSample('en_obf')" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-medium transition cursor-pointer">🇬🇧 English + Obfuscated</button>
+              <button onclick="loadSample('unicode')" class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-medium transition cursor-pointer">🇮🇳 Devanagari / Regional</button>
+              <button onclick="loadSample('global')" class="px-3 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs font-medium transition cursor-pointer">🇪🇸 Spanish / Global</button>
+              <button onclick="loadSample('edit')" class="px-3 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 text-xs font-medium transition cursor-pointer">✏️ Flagged Edit Diff</button>
+              <button onclick="loadSample('audit_del')" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-medium transition cursor-pointer">🗑️ Deleted Secret Message</button>
+              <button onclick="loadSample('audit_edit')" class="px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition cursor-pointer">📝 Clean Typo Edit</button>
+            </div>
+          </div>
+
+          <!-- Previous Text Input (Visible only in Flag Edit & Audit Edit Modes) -->
+          <div id="edit-before-wrap" class="hidden space-y-1.5">
+            <label for="sandbox-before" class="block text-xs font-semibold text-slate-300">Original Message (Before Edit):</label>
+            <input id="sandbox-before" type="text" value="Hey everyone, welcome to the server!" oninput="runSandbox()" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/10 text-sm text-white focus:outline-none focus:border-discord-blurple font-mono" />
+          </div>
+
+          <!-- Main Message Input -->
+          <div class="space-y-1.5">
+            <label id="sandbox-input-label" for="sandbox-input" class="block text-xs font-semibold text-slate-300">Test Message Content:</label>
+            <textarea id="sandbox-input" rows="2" oninput="runSandbox()" placeholder="Type any message in any language to scan..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/10 text-sm text-white focus:outline-none focus:border-discord-blurple font-mono">Stop acting like an a$$hole and f*ck off!</textarea>
+          </div>
+
+          <!-- Add Custom Keyword On-The-Fly -->
+          <div class="pt-2 border-t border-white/10">
+            <label class="block text-xs font-semibold text-slate-300 mb-2">Add Temporary Custom Keyword (<code class="text-discord-cyan">/add-keyword</code>):</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="custom-kw-input" type="text" placeholder="Add word in any language..." class="flex-1 px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs text-white font-mono focus:outline-none focus:border-discord-cyan" />
+              <select id="custom-kw-mode" class="px-3 py-2 rounded-xl bg-obsidian border border-white/10 text-xs text-slate-200 focus:outline-none">
+                <option value="strict">🔒 Whole-word</option>
+                <option value="substr">🔓 Substring</option>
+              </select>
+              <button onclick="addSandboxKeyword()" class="px-4 py-2 rounded-xl bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-bold transition cursor-pointer">+ Add</button>
+            </div>
+            <div id="sandbox-kw-pills" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+          </div>
+
+          <!-- Real-Time NFKC Normalization Output -->
+          <div class="p-3 rounded-xl bg-obsidian border border-white/5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>NFKC Unicode Normalized Stream:</span>
+              <span id="scan-latency" class="font-mono text-discord-cyan">0.10 ms</span>
+            </div>
+            <div id="normalized-output" class="text-xs font-mono text-slate-300 break-all">stop acting like an a$$hole and f*ck off!</div>
+          </div>
+        </div>
+
+        <!-- Right Discord #flag-logs Embed Preview -->
+        <div class="lg:col-span-6">
+          <div class="rounded-2xl bg-[#313338] border border-white/10 p-5 shadow-xl">
+            <!-- Channel Header -->
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+              <div class="flex items-center gap-2 text-sm font-bold text-white">
+                <span class="text-slate-400 text-lg">#</span>
+        <!-- Right Discord #flag-logs / #audit-logs Embed Preview -->
+        <div class="lg:col-span-6">
+          <div class="rounded-2xl bg-[#313338] border border-white/10 p-5 shadow-xl">
+            <!-- Channel Header -->
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+              <div class="flex items-center gap-2 text-sm font-bold text-white">
+                <span class="text-slate-400 text-lg">#</span>
+                <span id="sandbox-channel-name">flag-logs</span>
+              </div>
+              <span id="sandbox-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30">🚩 FLAGGED</span>
+            </div>
+
+            <!-- Discord Bot Message + Embed -->
+            <div id="sandbox-flagged-state" class="flex items-start gap-3.5">
+              <div class="w-10 h-10 rounded-full bg-white p-0.5 shrink-0 overflow-hidden mt-0.5">
+                <svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" fill="#fff"/><ellipse cx="100" cy="112" rx="64" ry="52" fill="#0d0d0f"/><path d="M52 68 C58 24, 142 24, 148 68 Z" fill="#fff" stroke="#0d0d0f" stroke-width="5"/><path d="M62 104 Q77 90 92 104 M108 104 Q123 90 138 104" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="52" cy="142" r="24" fill="#fff" stroke="#0d0d0f" stroke-width="5"/></svg>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <span class="font-bold text-white text-sm">Meow</span>
+                  <span class="px-1 py-0.2 rounded bg-discord-blurple text-[10px] font-bold text-white">APP</span>
+                  <span class="text-[11px] text-slate-400 ml-1">Today at 2:44 AM</span>
+                </div>
+
+                <!-- Discord Embed Card -->
+                <div id="embed-border" class="rounded-r-lg rounded-l-sm bg-[#2B2D31] border-l-4 border-[#D65454] p-3.5 space-y-2.5">
+                  <div id="embed-author-row" class="flex items-center gap-2">
+                    <div class="w-5 h-5 rounded-full bg-white overflow-hidden">
+                      <svg viewBox="0 0 200 200" class="w-full h-full"><rect width="200" height="200" fill="#fff"/><ellipse cx="100" cy="112" rx="64" ry="52" fill="#0d0d0f"/><path d="M52 68 C58 24, 142 24, 148 68 Z" fill="#fff" stroke="#0d0d0f" stroke-width="6"/></svg>
+                    </div>
+                    <span class="text-xs font-bold text-white">Meow</span>
+                  </div>
+
+                  <div id="embed-title" class="text-base font-bold text-white">Flagged Message</div>
+
+                  <div class="text-xs text-slate-200 space-y-1.5">
+                    <div>
+                      From: <span class="px-1 rounded bg-discord-blurple/30 text-indigo-200 font-medium">@PlayerOne</span> &nbsp;In: <span class="px-1 rounded bg-discord-blurple/30 text-indigo-200 font-medium">#general</span>
+                    </div>
+                    <div class="text-slate-500 tracking-tighter select-none overflow-hidden">⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</div>
+                    
+                    <div id="embed-body-single" class="text-sm text-slate-100 break-words bg-black/20 p-2 rounded">
+                      Stop acting like an a$$hole and f*ck off!
+                    </div>
+
+                    <div id="embed-body-edit" class="hidden space-y-1.5">
+                      <div>
+                        <div class="text-xs font-bold text-white">Before</div>
+                        <div id="embed-before-text" class="text-xs text-slate-300 bg-black/20 p-1.5 rounded break-words"></div>
+                      </div>
+                      <div>
+                        <div class="text-xs font-bold text-white">After</div>
+                        <div id="embed-after-text" class="text-xs text-slate-100 bg-black/20 p-1.5 rounded break-words"></div>
+                      </div>
+                    </div>
+
+                    <div id="embed-reason-row" class="pt-1">
+                      <span class="text-sm font-bold text-white">Reason: </span>
+                      <span id="embed-reasons" class="inline-flex flex-wrap gap-1"></span>
+                    </div>
+
+                    <div class="text-[11px] text-slate-400 space-y-0.5 pt-1">
+                      <div>Author: 948201948271048291 &nbsp;Message ID: 1582910482910482912</div>
+                      <div>December 16, 2026 2:44 AM</div>
+                    </div>
+                  </div>
+
+                  <div id="embed-footer-row" class="pt-1 border-t border-white/5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                    <span>🐾 Detective Meow is on duty 🕵️</span>
+                  </div>
+                </div>
+
+                <!-- Interactive Embed Action Buttons (FlagLogView vs AuditLogView) -->
+                <div class="flex flex-wrap gap-2 mt-2">
+                  <button id="btn-jump-context" onclick="showToast('Jumped to message context in #general!')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-xs font-medium transition cursor-pointer">
+                    <span>↗️ Jump to Context</span>
+                  </button>
+                  <button onclick="copyText('948201948271048291', 'Copied Author User ID!')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-xs font-medium transition cursor-pointer">
+                    <span>🆔 User ID</span>
+                  </button>
+                  <button id="btn-message-id" onclick="copyText('1582910482910482912', 'Copied Message ID!')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-xs font-medium transition cursor-pointer">
+                    <span>💬 Message ID</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Interactive Command Deck Simulator (/settings) -->
+  <section id="command-deck" class="relative z-10 py-20 lg:py-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto mb-12">
+      <span class="text-xs font-bold uppercase tracking-widest text-purple-400">Discord Components v2 UI</span>
+      <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Interactive Command Deck (<code class="text-discord-cyan">/settings</code>)</h2>
+      <p class="mt-3 text-slate-400 text-sm sm:text-base">
+        Configure both Flag Monitoring and Moderation enforcement inside Discord. Toggle modules, switch tabs, or apply one-click presets.
+      </p>
+    </div>
+
+    <div class="rounded-2xl bg-[#2B2D31] border border-white/15 shadow-xl overflow-hidden">
+      <div class="px-5 py-3 bg-[#232428] border-b border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-white">Meow</span>
+          <span class="px-1.5 py-0.2 rounded bg-discord-blurple text-[10px] font-bold text-white">APP</span>
+          <span>used <code class="text-indigo-300">/settings</code></span>
+        </div>
+        <span class="flex items-center gap-1 text-slate-400">👁️ Only you can see this</span>
+      </div>
+
+      <div id="deck-accent-container" class="p-5 sm:p-6 border-l-4 border-[#5865F2] transition-colors duration-200 space-y-5">
+        
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h3 class="text-xl font-extrabold text-white">Meow Command Deck</h3>
+              <span class="px-2 py-0.5 rounded bg-black/30 font-mono text-xs text-slate-300">v5.6.2</span>
+            </div>
+            <div class="flex items-center gap-3 mt-1 text-xs text-slate-300">
+              <span id="deck-mode-badge" class="font-bold text-indigo-300">🕵️ LOG-ONLY</span>
+              <span>•</span>
+              <span>Uptime: <code class="text-slate-200">14d 6h 22m</code></span>
+              <span>•</span>
+              <span>Tab: <strong id="deck-tab-label" class="uppercase text-white">OVERVIEW</strong></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="deck-preset-select" class="text-xs text-slate-400 hidden sm:inline">Quick Preset:</label>
+            <select id="deck-preset-select" onchange="applyDeckPreset(this.value)" class="px-3 py-2 rounded-lg bg-[#1E1F22] border border-white/15 text-xs font-semibold text-white focus:outline-none focus:border-discord-blurple cursor-pointer">
+              <option value="stealth">🕵️ Log-Only Stealth</option>
+              <option value="balanced">⚖️ Balanced Guard</option>
+              <option value="strict">🚨 Strict Mode</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+          <button onclick="switchDeckTab('overview')" id="deck-tab-overview" class="px-3.5 py-2 rounded-lg bg-discord-blurple text-white text-xs font-semibold transition cursor-pointer">🎛️ Overview</button>
+          <button onclick="switchDeckTab('channels')" id="deck-tab-channels" class="px-3.5 py-2 rounded-lg bg-[#4E5058] hover:bg-[#5C5E66] text-slate-200 text-xs font-semibold transition cursor-pointer">🌐 Channels</button>
+          <button onclick="switchDeckTab('punishment')" id="deck-tab-punishment" class="px-3.5 py-2 rounded-lg bg-[#4E5058] hover:bg-[#5C5E66] text-slate-200 text-xs font-semibold transition cursor-pointer">⚔️ Punishment</button>
+          <button onclick="switchDeckTab('keywords')" id="deck-tab-keywords" class="px-3.5 py-2 rounded-lg bg-[#4E5058] hover:bg-[#5C5E66] text-slate-200 text-xs font-semibold transition cursor-pointer">🔑 Keywords</button>
+          <button onclick="showToast('Command Deck synced with SQLite database!')" class="px-3.5 py-2 rounded-lg bg-[#248046] hover:bg-[#1A6334] text-white text-xs font-semibold transition cursor-pointer ml-auto">🔄 Sync</button>
+        </div>
+
+        <!-- Tab 1: Overview -->
+        <div id="deck-pane-overview" class="space-y-4 pt-2">
+          <div class="grid sm:grid-cols-2 gap-3" id="deck-toggles-grid"></div>
+          <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5 text-xs text-slate-300 space-y-1.5 font-mono">
+            <div><span class="text-slate-400">Flag Channel:</span> <span class="text-indigo-300">#flag-logs</span></div>
+            <div><span class="text-slate-400">Audit Channel:</span> <span class="text-indigo-300">#mod-audit</span></div>
+            <div><span class="text-slate-400">Leaderboard Channel:</span> <span class="text-indigo-300">#weekly-recap</span></div>
+            <div><span class="text-slate-400">Weekly Schedule:</span> <span class="text-emerald-300">Saturday 18:00</span> (Auto-TZ)</div>
+            <div><span class="text-slate-400">Prefix Commands (&amp;):</span> <span class="text-emerald-400 font-bold">ON</span></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Channels -->
+        <div id="deck-pane-channels" class="hidden space-y-4 pt-2">
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#1E1F22] border border-white/5">
+              <div class="text-[11px] uppercase font-bold text-slate-400 mb-1">Flag Logs Channel</div>
+              <select onchange="showToast('Updated Flag Logs channel to ' + this.value)" class="w-full bg-[#2B2D31] text-white text-xs p-2 rounded border border-white/10">
+                <option>#flag-logs</option>
+                <option>#automod-alerts</option>
+                <option>#staff-logs</option>
+              </select>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#1E1F22] border border-white/5">
+              <div class="text-[11px] uppercase font-bold text-slate-400 mb-1">Audit Logs Channel</div>
+              <select onchange="showToast('Updated Audit Logs channel to ' + this.value)" class="w-full bg-[#2B2D31] text-white text-xs p-2 rounded border border-white/10">
+                <option>#mod-audit</option>
+                <option>#deleted-messages</option>
+                <option>#server-events</option>
+              </select>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#1E1F22] border border-white/5">
+              <div class="text-[11px] uppercase font-bold text-slate-400 mb-1">Leaderboard Channel</div>
+              <select onchange="showToast('Updated Weekly LB channel to ' + this.value)" class="w-full bg-[#2B2D31] text-white text-xs p-2 rounded border border-white/10">
+                <option>#weekly-recap</option>
+                <option>#announcements</option>
+                <option>#general</option>
+              </select>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5 text-xs space-y-2">
+            <div><strong class="text-white">Whitelisted Channels:</strong> <span class="px-2 py-0.5 rounded bg-discord-blurple/20 text-indigo-300">#staff-chat</span> <span class="px-2 py-0.5 rounded bg-discord-blurple/20 text-indigo-300">#bot-testing</span></div>
+            <div><strong class="text-white">Exempt Roles:</strong> <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">@Admin</span> <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">@Moderator</span></div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Punishment -->
+        <div id="deck-pane-punishment" class="hidden space-y-4 pt-2">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5 space-y-2">
+              <div class="text-xs font-bold text-slate-400 uppercase">Warn Threshold Before Timeout</div>
+              <div class="flex items-center gap-3">
+                <input id="deck-warn-limit" type="number" min="1" max="50" value="5" onchange="showToast('Warn limit updated to ' + this.value)" class="w-24 px-3 py-1.5 rounded bg-[#2B2D31] border border-white/10 text-white font-mono text-sm" />
+                <span class="text-xs text-slate-400">warnings trigger auto-timeout</span>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5 space-y-2">
+              <div class="text-xs font-bold text-slate-400 uppercase">Base Timeout Duration (Minutes)</div>
+              <div class="flex items-center gap-3">
+                <input id="deck-timeout-min" type="number" min="1" max="10080" value="10" onchange="showToast('Base timeout updated to ' + this.value + 'm')" class="w-24 px-3 py-1.5 rounded bg-[#2B2D31] border border-white/10 text-white font-mono text-sm" />
+                <span class="text-xs text-slate-400">minutes base penalty</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5">
+            <div class="text-xs font-bold text-white mb-2">Smart Escalation Tiers (Automatic):</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+              <div class="p-2 rounded bg-black/30 text-amber-300">3 Warns → 5m</div>
+              <div class="p-2 rounded bg-black/30 text-orange-300">5 Warns → 30m</div>
+              <div class="p-2 rounded bg-black/30 text-red-300">7 Warns → 6h</div>
+              <div class="p-2 rounded bg-black/30 text-rose-400 font-bold">10 Warns → 24h</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Keywords -->
+        <div id="deck-pane-keywords" class="hidden space-y-4 pt-2">
+          <div class="p-4 rounded-xl bg-[#1E1F22] border border-white/5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Server Custom Multi-Language Keywords (4 Active)</span>
+              <span class="text-[11px] text-slate-400">🔒 whole-word &nbsp;|&nbsp; 🔓 substring</span>
+            </div>
+            <div class="flex flex-wrap gap-2 font-mono text-xs">
+              <span class="px-2.5 py-1 rounded bg-[#2B2D31] border border-white/10 text-slate-200">🔒 free-nitro</span>
+              <span class="px-2.5 py-1 rounded bg-[#2B2D31] border border-white/10 text-slate-200">🔒 crypto-airdrop</span>
+              <span class="px-2.5 py-1 rounded bg-[#2B2D31] border border-white/10 text-slate-200">🔓 discord.gg/</span>
+              <span class="px-2.5 py-1 rounded bg-[#2B2D31] border border-white/10 text-slate-200">🔒 scamlink</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Complete Searchable & Filterable Command Directory -->
+  <section id="commands" class="relative z-10 py-20 bg-surface/50 border-y border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto mb-10">
+        <span class="text-xs font-bold uppercase tracking-widest text-discord-cyan">Complete Command Reference</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Slash (<code class="text-discord-blurple">/</code>) &amp; Prefix (<code class="text-discord-gold">&amp;</code>) Commands</h2>
+        <p class="mt-3 text-slate-400 text-sm">Click any command card to copy its exact syntax to your clipboard.</p>
+      </div>
+
+      <!-- Search & Category Filter Controls -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-8">
+        <div class="relative flex-1 max-w-md">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="cmd-search" type="text" oninput="debouncedFilterCommands()" placeholder="Search commands (e.g. ban, flag-history, keyword, &warn)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-obsidian border border-white/10 text-sm text-white focus:outline-none focus:border-discord-blurple" />
+        </div>
+
+        <div class="flex flex-wrap gap-1.5" id="cmd-filter-tabs">
+          <button onclick="setCmdCategory('all')" data-cat="all" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-discord-blurple text-white transition cursor-pointer">All (40)</button>
+          <button onclick="setCmdCategory('moderation')" data-cat="moderation" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">Moderation</button>
+          <button onclick="setCmdCategory('setup')" data-cat="setup" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">Setup &amp; Config</button>
+          <button onclick="setCmdCategory('keywords')" data-cat="keywords" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">Keywords</button>
+          <button onclick="setCmdCategory('logs')" data-cat="logs" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">Logs &amp; Info</button>
+          <button onclick="setCmdCategory('prefix')" data-cat="prefix" class="cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer">Prefix (&amp;)</button>
+        </div>
+      </div>
+
+      <div id="commands-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+  </section>
+
+  <!-- 7. Quick 3-Step Setup Guide & FAQ Accordion -->
+  <section id="setup" class="relative z-10 py-20 lg:py-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto mb-14">
+      <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Up &amp; Running in 60 Seconds</span>
+      <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">3-Step Quick Setup Guide</h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6 mb-20">
+      <div class="glass-card rounded-2xl p-6 relative">
+        <div class="w-9 h-9 rounded-full bg-discord-blurple text-white font-extrabold text-sm flex items-center justify-center mb-4">1</div>
+        <h3 class="text-lg font-bold text-white mb-2">Invite Detective Meow</h3>
+        <p class="text-sm text-slate-300 leading-relaxed mb-4">
+          Authorize Meow with moderation permissions so it can scan multi-language messages, delete flagged content, and enforce timeouts, kicks, or bans.
+        </p>
+        <a href="https://discord.com/oauth2/authorize?client_id=1581592027731198015&scope=bot%20applications.commands&permissions=8&integration_type=0" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-discord-cyan hover:underline">
+          <span>Open Discord OAuth2 Invite →</span>
+        </a>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 relative">
+        <div class="w-9 h-9 rounded-full bg-discord-blurple text-white font-extrabold text-sm flex items-center justify-center mb-4">2</div>
+        <h3 class="text-lg font-bold text-white mb-2">Bind Your Log Channels</h3>
+        <p class="text-sm text-slate-300 leading-relaxed mb-4">
+          Run <code class="text-indigo-300">/settings</code> to open the interactive Command Deck, or directly bind channels using <code class="text-indigo-300">/log</code>, <code class="text-indigo-300">/audit-channel</code>, and <code class="text-indigo-300">/announcement</code>.
+        </p>
+        <button onclick="copyCommand('/settings')" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-300 hover:underline cursor-pointer">
+          <span>📋 Copy /settings</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6 relative">
+        <div class="w-9 h-9 rounded-full bg-discord-blurple text-white font-extrabold text-sm flex items-center justify-center mb-4">3</div>
+        <h3 class="text-lg font-bold text-white mb-2">Choose Preset &amp; Keywords</h3>
+        <p class="text-sm text-slate-300 leading-relaxed mb-4">
+          Select <strong>Log-Only Stealth</strong>, <strong>Balanced Guard</strong>, or <strong>Strict Mode</strong> inside the deck, then add custom multi-language keywords via <code class="text-indigo-300">/add-keyword</code>.
+        </p>
+        <button onclick="copyCommand('/add-keyword')" class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:underline cursor-pointer">
+          <span>📋 Copy /add-keyword</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FAQ Accordion -->
+    <div class="max-w-3xl mx-auto">
+      <h3 class="text-2xl font-extrabold text-white text-center mb-8">Frequently Asked Questions</h3>
+      <div class="space-y-3" id="faq-container">
+        
+        <div class="glass-panel rounded-xl overflow-hidden">
+          <button onclick="toggleFaq(0)" class="w-full px-5 py-4 text-left flex items-center justify-between font-semibold text-white text-sm sm:text-base cursor-pointer">
+            <span>How does Meow handle false positives or accidental flags?</span>
+            <span id="faq-icon-0" class="text-discord-cyan font-mono text-lg">+</span>
+          </button>
+          <div id="faq-body-0" class="hidden px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
+            Moderators can run <code class="text-discord-cyan">/unflag &lt;message_id&gt;</code> (or <code class="text-discord-gold">&amp;unflag &lt;message_id&gt;</code>). Meow immediately deletes the alert from your flag log channel, removes the point from weekly leaderboard rankings, and marks the entry as <code class="text-emerald-400">✅ UNFLAGGED</code> in <code class="text-discord-cyan">/flag-history</code> for full audit transparency.
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-xl overflow-hidden">
+          <button onclick="toggleFaq(1)" class="w-full px-5 py-4 text-left flex items-center justify-between font-semibold text-white text-sm sm:text-base cursor-pointer">
+            <span>Can Meow replace our dedicated server moderation bot?</span>
+            <span id="faq-icon-1" class="text-discord-cyan font-mono text-lg">+</span>
+          </button>
+          <div id="faq-body-1" class="hidden px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
+            Yes! Alongside multi-language flag monitoring, Meow includes complete moderation commands (<code class="text-indigo-300">/ban</code>, <code class="text-indigo-300">/kick</code>, <code class="text-indigo-300">/timeout</code>, <code class="text-indigo-300">/warn</code>, <code class="text-indigo-300">/purge</code>, <code class="text-discord-gold">&amp;unban</code>), persistent warn histories, escalating auto-timeouts, and full server audit logging.
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-xl overflow-hidden">
+          <button onclick="toggleFaq(2)" class="w-full px-5 py-4 text-left flex items-center justify-between font-semibold text-white text-sm sm:text-base cursor-pointer">
+            <span>Why is Meow unable to timeout, kick, or ban a specific member?</span>
+            <span id="faq-icon-2" class="text-discord-cyan font-mono text-lg">+</span>
+          </button>
+          <div id="faq-body-2" class="hidden px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
+            Discord enforces strict role hierarchy. Ensure the <strong>Meow</strong> bot role is dragged above member and junior staff roles in <em>Server Settings → Roles</em>, and that Meow has <strong>Manage Messages</strong>, <strong>Moderate Members</strong>, <strong>Kick Members</strong>, and <strong>Ban Members</strong> permissions.
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-xl overflow-hidden">
+          <button onclick="toggleFaq(3)" class="w-full px-5 py-4 text-left flex items-center justify-between font-semibold text-white text-sm sm:text-base cursor-pointer">
+            <span>Can we disable &amp; prefix commands and use Slash commands only?</span>
+            <span id="faq-icon-3" class="text-discord-cyan font-mono text-lg">+</span>
+          </button>
+          <div id="faq-body-3" class="hidden px-5 pb-4 text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
+            Yes! Both Slash (<code class="text-indigo-300">/</code>) and Prefix (<code class="text-discord-gold">&amp;</code>) commands are supported out of the box, and <code class="text-indigo-300">prefix_enabled</code> can be toggled in your guild configuration if your staff prefers pure Slash commands.
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Compact Subtle Greyed-Out Footer with Section Links & Legal Modals -->
+  <footer class="relative z-10 border-t border-white/5 bg-[#08090D] py-8 text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+      
+      <!-- Top Row: Small Section Links -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="font-semibold text-slate-400">Meow</span>
+          <span>•</span>
+          <span>Multi-Language Flag Monitor &amp; Moderation v5.6.2</span>
+        </div>
+
+        <nav class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
+          <a href="#overview" class="hover:text-slate-300 transition">Overview</a>
+          <a href="#features" class="hover:text-slate-300 transition">Features</a>
+          <a href="#moderation" class="hover:text-slate-300 transition">Moderation</a>
+          <a href="#live-demo" class="hover:text-slate-300 transition">Live Filter</a>
+          <a href="#command-deck" class="hover:text-slate-300 transition">Command Deck</a>
+          <a href="#commands" class="hover:text-slate-300 transition">Commands</a>
+          <a href="#setup" class="hover:text-slate-300 transition">Setup Guide</a>
+        </nav>
+      </div>
+
+      <!-- Bottom Row: Greyed-out Legal Links & All Rights Reserved -->
+      <div class="pt-3 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-600">
+        <div>© 2026 Meow Bot. All rights reserved. Not affiliated with Discord Inc.</div>
+        <div class="flex items-center gap-4">
+          <button onclick="openLegalModal('terms')" class="hover:text-slate-400 transition cursor-pointer">Terms &amp; Conditions</button>
+          <span>•</span>
+          <button onclick="openLegalModal('privacy')" class="hover:text-slate-400 transition cursor-pointer">Privacy Policy</button>
+          <span>•</span>
+          <a href="https://discord.com/oauth2/authorize?client_id=1581592027731198015&scope=bot%20applications.commands&permissions=8&integration_type=0" target="_blank" rel="noopener noreferrer" class="hover:text-slate-400 transition">Invite Bot</a>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Lightweight Terms & Privacy Modal -->
+  <div id="legal-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this) closeLegalModal()">
+    <div class="w-full max-w-lg rounded-2xl bg-[#141823] border border-white/15 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <h3 id="legal-modal-title" class="text-base font-bold text-white">Terms &amp; Conditions</h3>
+        <button onclick="closeLegalModal()" class="text-slate-400 hover:text-white text-lg leading-none cursor-pointer">✕</button>
+      </div>
+      <div id="legal-modal-body" class="text-xs text-slate-300 leading-relaxed space-y-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+      <div class="pt-2 border-t border-white/10 flex justify-end">
+        <button onclick="closeLegalModal()" class="px-4 py-1.5 rounded-lg bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive JavaScript Logic (Optimized for 60fps) -->
+  <script>
+    // Toast notification helper
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-2.5 rounded-xl bg-[#1E1F22] border border-discord-blurple/60 text-white text-xs font-semibold shadow-lg flex items-center gap-2 transition-opacity duration-200 opacity-0';
+      toast.innerHTML = `<span class="text-discord-cyan">🐾</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 200);
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copyText(text, label) {
+      const el = document.createElement('textarea');
+      el.value = text;
+      el.setAttribute('readonly', '');
+      el.style.position = 'fixed';
+      el.style.top = '-9999px';
+      el.style.left = '-9999px';
+      document.body.appendChild(el);
+      el.select();
+      try {
+        document.execCommand('copy');
+        showToast(label || `Copied: ${text}`);
+      } catch (e) {
+        showToast('Could not copy automatically.');
+      }
+      document.body.removeChild(el);
+    }
+
+    function copyCommand(cmdText) {
+      copyText(cmdText, `Copied command: ${cmdText}`);
+    }
+
+    // ==================== MULTI-LANGUAGE FILTER ENGINE ====================
+    const STANDALONE_TERMS = [
+      'madarchod', 'madrchod', 'madharchod', 'mdrchod',
+      'behenchod', 'bhenchod', 'bhen ke lode', 'bhen ke laude',
+      'bhosdike', 'bhosdi ke', 'bhosda', 'bhosdi',
+      'chutiya', 'chutiye', 'chutya', 'chootiya',
+      'gandu', 'gaandu', 'gandwa',
+      'loda', 'lodu', 'lauda', 'laude', 'lode', 'lawde', 'lawda',
+      'bkl', 'bsdk', 'bhosdk', 'bhosad', 'mkc', 'tmkoc',
+      'chodu', 'chodo', 'jhatu', 'jhaatu', 'bhosdu', 'lavde', 'lvde',
+      'fuck', 'fuk', 'fck', 'phuck', 'fucking', 'fucker', 'motherfucker',
+      'bitch', 'biatch', 'btch', 'asshole', 'bastard', 'cunt',
+      'randi', 'bhadu', 'bhadwe', 'bhadwa', 'bhenkichut', 'maakichut',
+      'pendejo', 'mierda', 'puta', 'cabron', 'salope', 'scheisse', 'kurwa',
+      'मादरचोद', 'बहनचोद', 'भोसड़ीके', 'चूतिया', 'गांडू', 'लौड़ा', 'लंड', 'रंडी', 'कुतिया', 'हरामी'
+    ];
+    const STRICT_WORDS = new Set(['mc', 'bc', 'gand', 'gaand', 'lund', 'chut', 'jhat', 'lvda', 'rand', 'randa']);
+    const CONTEXT_TRIGGERS = ['maa', 'ma', 'mata', 'bhen', 'behen', 'bahan'];
+    const ABUSE_TARGETS = ['chut', 'chod', 'lode', 'laude', 'bhosda', 'bhosdi', 'gand'];
+
+    let sandboxMode = 'single';
+    let sandboxCustomKeywords = [
+      { word: 'scammer', strict: true },
+      { word: 'nitro', strict: true }
+    ];
+
+    function normalizeText(text) {
+      return String(text ?? '')
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function escapeRegex(s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function detectHits(text) {
+      const norm = normalizeText(text);
+      if (!norm) return { norm: '', hits: [] };
+      const hits = [];
+
+      const strictList = [...STRICT_WORDS].sort((a, b) => b.length - a.length);
+      if (strictList.length) {
+        const reStrict = new RegExp(`(?<![\\w\\u0900-\\u097F])(?:${strictList.map(escapeRegex).join('|')})(?![\\w\\u0900-\\u097F])`, 'gi');
+        const m = norm.match(reStrict);
+        if (m) hits.push(...m);
+      }
+
+      const subList = STANDALONE_TERMS.filter(t => !STRICT_WORDS.has(t)).sort((a, b) => b.length - a.length);
+      if (subList.length) {
+        const reSub = new RegExp(`(?:${subList.map(escapeRegex).join('|')})`, 'gi');
+        const m = norm.match(reSub);
+        if (m) hits.push(...m);
+      }
+
+      const reCtx = new RegExp(`(?:${CONTEXT_TRIGGERS.join('|')})(?:\\s*\\w*){0,3}\\s*(?:${ABUSE_TARGETS.join('|')})`, 'gi');
+      const mCtx = norm.match(reCtx);
+      if (mCtx) hits.push(...mCtx);
+
+      const customStrict = sandboxCustomKeywords.filter(k => k.strict).map(k => k.word).sort((a, b) => b.length - a.length);
+      const customSub = sandboxCustomKeywords.filter(k => !k.strict).map(k => k.word).sort((a, b) => b.length - a.length);
+
+      if (customStrict.length) {
+        const reCStrict = new RegExp(`(?<![\\w\\u0900-\\u097F])(?:${customStrict.map(escapeRegex).join('|')})(?![\\w\\u0900-\\u097F])`, 'gi');
+        const m = norm.match(reCStrict);
+        if (m) hits.push(...m);
+      }
+      if (customSub.length) {
+        const reCSub = new RegExp(`(?:${customSub.map(escapeRegex).join('|')})`, 'gi');
+        const m = norm.match(reCSub);
+        if (m) hits.push(...m);
+      }
+
+      return { norm, hits: [...new Set(hits.map(h => h.toLowerCase()))] };
+    }
+
+    // Mirrors diff_text(old, new) from main (15).py with underlined changes
+    function computeDiffHtml(oldStr, newStr) {
+      const o = String(oldStr ?? '');
+      const n = String(newStr ?? '');
+      let start = 0;
+      while (start < o.length && start < n.length && o[start] === n[start]) {
+        start++;
+      }
+      let oldEnd = o.length;
+      let newEnd = n.length;
+      while (oldEnd > start && newEnd > start && o[oldEnd - 1] === n[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+      }
+      const prefix = escapeHtml(o.slice(0, start));
+      const oldMid = escapeHtml(o.slice(start, oldEnd));
+      const newMid = escapeHtml(n.slice(start, newEnd));
+      const suffix = escapeHtml(o.slice(oldEnd));
+
+      const oldHtml = oldMid
+        ? `${prefix}<span class="underline decoration-red-400 decoration-2 font-semibold text-red-200">${oldMid}</span>${suffix}`
+        : `${prefix}${suffix}`;
+      const newHtml = newMid
+        ? `${prefix}<span class="underline decoration-emerald-400 decoration-2 font-semibold text-emerald-200">${newMid}</span>${suffix}`
+        : `${prefix}${suffix}`;
+      return { oldHtml, newHtml };
+    }
+
+    function setSandboxMode(mode) {
+      sandboxMode = mode;
+      const modeMap = {
+        single: 'mode-single-btn',
+        edit: 'mode-edit-btn',
+        audit_delete: 'mode-audit-del-btn',
+        audit_edit: 'mode-audit-edit-btn'
+      };
+      Object.entries(modeMap).forEach(([key, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.className = key === mode
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-discord-blurple text-white transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      });
+
+      const isEditMode = mode === 'edit' || mode === 'audit_edit';
+      const beforeWrap = document.getElementById('edit-before-wrap');
+      if (beforeWrap) beforeWrap.classList.toggle('hidden', !isEditMode);
+
+      const label = document.getElementById('sandbox-input-label');
+      if (label) {
+        if (mode === 'audit_delete') {
+          label.textContent = 'Deleted Message Content:';
+        } else if (isEditMode) {
+          label.textContent = 'Edited Message Content (After Edit):';
+        } else {
+          label.textContent = 'Test Message Content:';
+        }
+      }
+
+      runSandbox();
+    }
+
+    function loadSample(type) {
+      const input = document.getElementById('sandbox-input');
+      const before = document.getElementById('sandbox-before');
+      if (!input || !before) return;
+
+      if (type === 'clean') {
+        setSandboxMode('single');
+        input.value = 'Hello everyone! Bonjour! नमस्ते! ¡Hola amigos! 🎉';
+      } else if (type === 'en_obf') {
+        setSandboxMode('single');
+        input.value = 'Stop acting like an a$$hole and f*ck off!';
+      } else if (type === 'unicode') {
+        setSandboxMode('single');
+        input.value = 'क्या बकवास है चूतिया हरकत मत कर';
+      } else if (type === 'global') {
+        setSandboxMode('single');
+        input.value = 'Cállate pendejo de mierda!';
+      } else if (type === 'edit') {
+        setSandboxMode('edit');
+        before.value = 'Nice game everyone, well played!';
+        input.value = 'Nice game everyone, well played you bastard!';
+      } else if (type === 'audit_del') {
+        setSandboxMode('audit_delete');
+        input.value = 'Meet me in voice channel 2 at 9 PM for the secret event!';
+      } else if (type === 'audit_edit') {
+        setSandboxMode('audit_edit');
+        before.value = 'See you guys tomorow at the tournament!';
+        input.value = 'See you guys tomorrow at the tournament!';
+      }
+      runSandbox();
+    }
+
+    function renderSandboxKeywords() {
+      const wrap = document.getElementById('sandbox-kw-pills');
+      if (!wrap) return;
+      wrap.innerHTML = sandboxCustomKeywords.map((k, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-mono text-slate-200">
+          <span>${k.strict ? '🔒' : '🔓'} ${escapeHtml(k.word)}</span>
+          <button type="button" onclick="removeSandboxKeyword(${idx})" class="text-slate-400 hover:text-red-400 cursor-pointer font-bold">×</button>
+        </span>
+      `).join('');
+    }
+
+    function addSandboxKeyword() {
+      const inp = document.getElementById('custom-kw-input');
+      const modeSel = document.getElementById('custom-kw-mode');
+      if (!inp || !modeSel) return;
+      const val = normalizeText(inp.value);
+      if (!val) {
+        showToast('Enter a keyword first.');
+        return;
+      }
+      sandboxCustomKeywords = sandboxCustomKeywords.filter(k => k.word !== val);
+      sandboxCustomKeywords.push({ word: val, strict: modeSel.value === 'strict' });
+      inp.value = '';
+      renderSandboxKeywords();
+      runSandbox();
+      showToast(`Added custom keyword "${val}"`);
+    }
+
+    function removeSandboxKeyword(idx) {
+      const removed = sandboxCustomKeywords[idx];
+      sandboxCustomKeywords.splice(idx, 1);
+      renderSandboxKeywords();
+      runSandbox();
+      if (removed) showToast(`Removed keyword "${removed.word}"`);
+    }
+
+    function runSandbox() {
+      const inputEl = document.getElementById('sandbox-input');
+      const beforeEl = document.getElementById('sandbox-before');
+      if (!inputEl || !beforeEl) return;
+
+      const t0 = performance.now();
+      const raw = inputEl.value;
+      const beforeRaw = beforeEl.value;
+      const { norm, hits } = detectHits(raw);
+      const prevHits = detectHits(beforeRaw).hits;
+      const t1 = performance.now();
+
+      const normOut = document.getElementById('normalized-output');
+      const latOut = document.getElementById('scan-latency');
+      if (normOut) normOut.textContent = norm || '(empty)';
+      if (latOut) latOut.textContent = `${Math.max(0.08, (t1 - t0)).toFixed(2)} ms`;
+
+      const channelName = document.getElementById('sandbox-channel-name');
+      const statusPill = document.getElementById('sandbox-status-pill');
+      const embedBorder = document.getElementById('embed-border');
+      const embedTitle = document.getElementById('embed-title');
+      const authorRow = document.getElementById('embed-author-row');
+      const footerRow = document.getElementById('embed-footer-row');
+      const reasonRow = document.getElementById('embed-reason-row');
+      const reasonsEl = document.getElementById('embed-reasons');
+      const singleBody = document.getElementById('embed-body-single');
+      const editBody = document.getElementById('embed-body-edit');
+      const btnJump = document.getElementById('btn-jump-context');
+      const btnMsgId = document.getElementById('btn-message-id');
+
+      if (!channelName || !statusPill || !embedBorder || !embedTitle || !reasonsEl || !singleBody || !editBody) return;
+
+      if (sandboxMode === 'audit_delete') {
+        channelName.textContent = 'audit-logs';
+        statusPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30';
+        statusPill.textContent = '🗑️ MESSAGE DELETED';
+
+        embedBorder.style.borderLeftColor = '#D65454';
+        embedTitle.textContent = 'Message Deleted';
+        if (authorRow) authorRow.classList.add('hidden');
+        if (footerRow) footerRow.classList.add('hidden');
+        if (reasonRow) reasonRow.classList.add('hidden');
+
+        singleBody.classList.remove('hidden');
+        editBody.classList.add('hidden');
+        singleBody.textContent = raw.trim() ? raw : '(empty)';
+
+        if (btnJump) btnJump.innerHTML = '<span>↗️ Jump to Context</span>';
+        if (btnMsgId) btnMsgId.classList.add('hidden');
+        return;
+      }
+
+      if (sandboxMode === 'audit_edit') {
+        channelName.textContent = 'audit-logs';
+        statusPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+        statusPill.textContent = '📝 MESSAGE EDITED';
+
+        embedBorder.style.borderLeftColor = '#5865F2';
+        embedTitle.textContent = 'Message Edited';
+        if (authorRow) authorRow.classList.add('hidden');
+        if (footerRow) footerRow.classList.add('hidden');
+        if (reasonRow) reasonRow.classList.add('hidden');
+
+        singleBody.classList.add('hidden');
+        editBody.classList.remove('hidden');
+        const { oldHtml, newHtml } = computeDiffHtml(beforeRaw, raw);
+        const beforeTextEl = document.getElementById('embed-before-text');
+        const afterTextEl = document.getElementById('embed-after-text');
+        if (beforeTextEl) beforeTextEl.innerHTML = oldHtml || '(empty)';
+        if (afterTextEl) afterTextEl.innerHTML = newHtml || '(empty)';
+
+        if (btnJump) btnJump.innerHTML = '<span>↗️ Jump to Message</span>';
+        if (btnMsgId) btnMsgId.classList.add('hidden');
+        return;
+      }
+
+      // Flag Logs Modes: 'single' (New Message) and 'edit' (Flag Edit)
+      channelName.textContent = 'flag-logs';
+      if (authorRow) authorRow.classList.remove('hidden');
+      if (footerRow) footerRow.classList.remove('hidden');
+      if (reasonRow) reasonRow.classList.remove('hidden');
+      if (btnJump) btnJump.innerHTML = '<span>↗️ Jump to Context</span>';
+      if (btnMsgId) btnMsgId.classList.remove('hidden');
+
+      if (sandboxMode === 'edit') {
+        const combinedHits = [...new Set([...hits, ...prevHits])];
+        statusPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        statusPill.textContent = '✏️ FLAGGED (EDITED)';
+
+        embedBorder.style.borderLeftColor = '#DD9644';
+        embedTitle.textContent = 'Flagged Message (Edited)';
+
+        singleBody.classList.add('hidden');
+        editBody.classList.remove('hidden');
+        const { oldHtml, newHtml } = computeDiffHtml(beforeRaw, raw);
+        const beforeTextEl = document.getElementById('embed-before-text');
+        const afterTextEl = document.getElementById('embed-after-text');
+        if (beforeTextEl) beforeTextEl.innerHTML = oldHtml || '(original unavailable)';
+        if (afterTextEl) afterTextEl.innerHTML = newHtml || '(empty)';
+
+        reasonsEl.innerHTML = combinedHits.length > 0
+          ? combinedHits.map(h => `<code class="px-1.5 py-0.5 rounded bg-black/40 text-amber-300 text-xs">${escapeHtml(h)}</code>`).join(' ')
+          : `<code class="px-1.5 py-0.5 rounded bg-black/40 text-slate-300 text-xs">Previously flagged</code>`;
+        return;
+      }
+
+      // Mode: 'single' (New Message)
+      singleBody.classList.remove('hidden');
+      editBody.classList.add('hidden');
+      singleBody.textContent = raw.trim() ? raw : '(empty)';
+
+      if (hits.length === 0) {
+        statusPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        statusPill.textContent = '✅ CLEAN';
+
+        embedBorder.style.borderLeftColor = '#329B70';
+        embedTitle.textContent = 'Clean Message';
+        reasonsEl.innerHTML = `<code class="px-1.5 py-0.5 rounded bg-black/40 text-emerald-300 text-xs">No triggers detected</code>`;
+      } else {
+        statusPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-500/20 text-red-300 border border-red-500/30';
+        statusPill.textContent = '🚩 FLAGGED';
+
+        embedBorder.style.borderLeftColor = '#D65454';
+        embedTitle.textContent = 'Flagged Message';
+        reasonsEl.innerHTML = hits
+          .map(h => `<code class="px-1.5 py-0.5 rounded bg-black/40 text-red-300 text-xs">${escapeHtml(h)}</code>`)
+          .join(' ');
+      }
+    }
+
+    // ==================== 5. COMMAND DECK (/settings) STATE ====================
+    const deckState = {
+      logs_enabled: true,
+      audit_enabled: true,
+      announce_enabled: true,
+      delete_enabled: false,
+      warn_timeout_enabled: false
+    };
+
+    function renderDeckOverview() {
+      const grid = document.getElementById('deck-toggles-grid');
+      const badge = document.getElementById('deck-mode-badge');
+      const accent = document.getElementById('deck-accent-container');
+
+      const isStrict = deckState.delete_enabled && deckState.warn_timeout_enabled;
+      const isBalanced = deckState.delete_enabled && !deckState.warn_timeout_enabled;
+
+      if (badge && accent) {
+        if (isStrict) {
+          badge.textContent = '🚨 STRICT';
+          badge.className = 'font-bold text-red-400';
+          accent.style.borderLeftColor = '#D65454';
+        } else if (isBalanced) {
+          badge.textContent = '⚖️ BALANCED';
+          badge.className = 'font-bold text-amber-400';
+          accent.style.borderLeftColor = '#DD9644';
+        } else {
+          badge.textContent = '🕵️ LOG-ONLY';
+          badge.className = 'font-bold text-indigo-300';
+          accent.style.borderLeftColor = '#5865F2';
+        }
+      }
+
+      if (!grid) return;
+
+      const items = [
+        { key: 'logs_enabled', label: 'Flag Logs', danger: false },
+        { key: 'audit_enabled', label: 'Audit Logs', danger: false },
+        { key: 'announce_enabled', label: 'Weekly LB', danger: false },
+        { key: 'delete_enabled', label: 'Auto-Delete', danger: true },
+        { key: 'warn_timeout_enabled', label: 'Warn Timeout', danger: true }
+      ];
+
+      grid.innerHTML = items.map(item => {
+        const active = deckState[item.key];
+        const statusText = active ? '🟢 ACTIVE' : '⚫ STANDBY';
+        const btnClass = active
+          ? 'bg-[#248046] hover:bg-[#1A6334] text-white'
+          : (item.danger ? 'bg-[#DA373C] hover:bg-[#A1282C] text-white' : 'bg-[#4E5058] hover:bg-[#6D6F78] text-slate-200');
+        return `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-[#1E1F22] border border-white/5">
+            <div class="text-xs font-semibold text-white">${item.label} — <span class="${active ? 'text-emerald-400' : 'text-slate-400'}">${statusText}</span></div>
+            <button type="button" onclick="toggleDeckSetting('${item.key}')" class="px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${btnClass}">Toggle</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDeckSetting(key) {
+      deckState[key] = !deckState[key];
+      renderDeckOverview();
+    }
+
+    function applyDeckPreset(preset) {
+      if (preset === 'stealth') {
+        Object.assign(deckState, { logs_enabled: true, audit_enabled: true, announce_enabled: true, delete_enabled: false, warn_timeout_enabled: false });
+      } else if (preset === 'balanced') {
+        Object.assign(deckState, { logs_enabled: true, audit_enabled: true, announce_enabled: true, delete_enabled: true, warn_timeout_enabled: false });
+      } else if (preset === 'strict') {
+        Object.assign(deckState, { logs_enabled: true, audit_enabled: true, announce_enabled: true, delete_enabled: true, warn_timeout_enabled: true });
+      }
+      renderDeckOverview();
+      showToast(`Applied "${preset.toUpperCase()}" preset!`);
+    }
+
+    function switchDeckTab(tab) {
+      ['overview', 'channels', 'punishment', 'keywords'].forEach(t => {
+        const pane = document.getElementById(`deck-pane-${t}`);
+        if (pane) pane.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`deck-tab-${t}`);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-3.5 py-2 rounded-lg bg-discord-blurple text-white text-xs font-semibold transition cursor-pointer'
+            : 'px-3.5 py-2 rounded-lg bg-[#4E5058] hover:bg-[#5C5E66] text-slate-200 text-xs font-semibold transition cursor-pointer';
+        }
+      });
+      const tabLabel = document.getElementById('deck-tab-label');
+      if (tabLabel) tabLabel.textContent = tab.toUpperCase();
+    }
+
+    // ==================== 6. COMPLETE COMMAND DIRECTORY ====================
+    const ALL_COMMANDS = [
+      { name: '/settings', cat: 'setup', perm: 'Manage Server', desc: 'Opens the interactive Command Deck UI with tabs and presets.' },
+      { name: '/log <channel>', cat: 'setup', perm: 'Manage Server', desc: 'Set the channel where real-time flagged messages are logged.' },
+      { name: '/audit-channel <channel>', cat: 'setup', perm: 'Manage Server', desc: 'Set the channel for message edits, deletes, joins, leaves, and role events.' },
+      { name: '/announcement <channel>', cat: 'setup', perm: 'Manage Server', desc: 'Set the channel for automated weekly flag leaderboards.' },
+      { name: '/whitelist-channel [channel] [action]', cat: 'setup', perm: 'Manage Server', desc: 'Toggle, add, remove, or list channels ignored by the word filter.' },
+      { name: '/exempt-role [role] [action]', cat: 'setup', perm: 'Manage Server', desc: 'Toggle, add, remove, or list roles exempt from message scanning.' },
+      { name: '/set-warn-limit <limit>', cat: 'setup', perm: 'Manage Server', desc: 'Set the warning threshold before automatic timeout triggers.' },
+      { name: '/set-timeout <minutes>', cat: 'setup', perm: 'Manage Server', desc: 'Set the base timeout duration in minutes.' },
+      { name: '/set-weekly-time <day> <hour>', cat: 'setup', perm: 'Manage Server', desc: 'Schedule weekly leaderboard posts (auto-detects your timezone).' },
+      { name: '/help', cat: 'setup', perm: 'Everyone', desc: 'Open the paginated interactive command manual.' },
+
+      { name: '/add-keyword <word> [substring]', cat: 'keywords', perm: 'Manage Server', desc: 'Add a custom multi-language keyword (whole-word 🔒 or substring 🔓).' },
+      { name: '/remove-keyword <word>', cat: 'keywords', perm: 'Manage Server', desc: 'Remove an existing custom keyword from the server filter.' },
+      { name: '/list-keywords', cat: 'keywords', perm: 'Manage Server', desc: 'View all custom keywords configured for your server.' },
+      { name: '/check <text>', cat: 'keywords', perm: 'Everyone', desc: 'Test whether a phrase triggers built-in or custom filters.' },
+      { name: '/unflag <message_id>', cat: 'keywords', perm: 'Manage Server', desc: 'Mark a flag as unflagged (removes from leaderboard, keeps in history).' },
+
+      { name: '/ban <member> [reason] [delete_days]', cat: 'moderation', perm: 'Ban Members', desc: 'Ban a member from the server with optional message history purge.' },
+      { name: '/kick <member> [reason]', cat: 'moderation', perm: 'Kick Members', desc: 'Kick a member from the server and log to audit channel.' },
+      { name: '/timeout <member> <minutes> [reason]', cat: 'moderation', perm: 'Moderate Members', desc: 'Timeout a member for 1 to 40,320 minutes.' },
+      { name: '/warn <member> [reason] [clear]', cat: 'moderation', perm: 'Moderate Members', desc: 'Issue a tracked warning or clear all warnings for a member.' },
+      { name: '/purge <amount>', cat: 'moderation', perm: 'Manage Messages', desc: 'Bulk delete 1 to 100 messages in the current channel.' },
+
+      { name: '/flag-history <user> [filter_mode]', cat: 'logs', perm: 'Moderate Members', desc: 'Paginated per-user flag & edit diff history (All Time, This Week, Last Week).' },
+      { name: '/warn-history <member>', cat: 'logs', perm: 'Moderate Members', desc: 'Inspect warning count and moderator logs for a member.' },
+      { name: '/status', cat: 'logs', perm: 'Manage Server', desc: 'View bot version, ping latency, uptime, and database flag metrics.' },
+      { name: '/counts', cat: 'logs', perm: 'Everyone', desc: 'Interactive weekly flag leaderboard with This Week / Last Week toggle.' },
+      { name: '/serverinfo', cat: 'logs', perm: 'Everyone', desc: 'Display server telemetry, member breakdown, boosts, and channel counts.' },
+      { name: '/userinfo [member]', cat: 'logs', perm: 'Everyone', desc: 'Show user account creation date, join timestamp, and role list.' },
+      { name: '/avatar [member] [global_avatar]', cat: 'logs', perm: 'Everyone', desc: 'Display high-resolution server or global avatar for any member.' },
+      { name: '/invite', cat: 'logs', perm: 'Everyone', desc: 'Get Meow’s official Discord OAuth2 invite link.' },
+
+      { name: '&warn <member> [reason]', cat: 'prefix', perm: 'Moderate Members', desc: 'Prefix equivalent to warn a member and trigger auto-timeout if threshold met.' },
+      { name: '&timeout <member> <minutes> [reason]', cat: 'prefix', perm: 'Moderate Members', desc: 'Prefix shortcut (&to) to timeout a member.' },
+      { name: '&kick <member> [reason]', cat: 'prefix', perm: 'Kick Members', desc: 'Prefix command to kick a member from the guild.' },
+      { name: '&ban <member> [reason]', cat: 'prefix', perm: 'Ban Members', desc: 'Prefix command to ban a member from the guild.' },
+      { name: '&unban <user_id> [reason]', cat: 'prefix', perm: 'Ban Members', desc: 'Unban a user by their numeric Discord User ID.' },
+      { name: '&purge <1-100>', cat: 'prefix', perm: 'Manage Messages', desc: 'Bulk delete messages rapidly via prefix.' },
+      { name: '&unflag <message_id>', cat: 'prefix', perm: 'Manage Server', desc: 'Mark a flagged message ID as unflagged.' },
+      { name: '&warn-history <member>', cat: 'prefix', perm: 'Moderate Members', desc: 'Prefix shortcut (&wh) to view member warning history.' },
+      { name: '&clear-warns <member>', cat: 'prefix', perm: 'Moderate Members', desc: 'Prefix shortcut (&cw) to reset a member’s warnings.' },
+      { name: '&flag-history <member> [filter]', cat: 'prefix', perm: 'Moderate Members', desc: 'Prefix shortcut (&fh) to open interactive flag history.' },
+      { name: '&status', cat: 'prefix', perm: 'Manage Server', desc: 'Quick prefix telemetry check.' },
+      { name: '&counts', cat: 'prefix', perm: 'Everyone', desc: 'Quick top-10 weekly flag leaderboard in chat.' }
+    ];
+
+    let activeCmdCategory = 'all';
+    let cmdFilterTimer = null;
+
+    function debouncedFilterCommands() {
+      clearTimeout(cmdFilterTimer);
+      cmdFilterTimer = setTimeout(filterCommands, 100);
+    }
+
+    function setCmdCategory(cat) {
+      activeCmdCategory = cat;
+      document.querySelectorAll('.cmd-tab').forEach(btn => {
+        const isSelected = btn.dataset.cat === cat;
+        btn.className = isSelected
+          ? 'cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-discord-blurple text-white transition cursor-pointer'
+          : 'cmd-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 transition cursor-pointer';
+      });
+      filterCommands();
+    }
+
+    function filterCommands() {
+      const searchEl = document.getElementById('cmd-search');
+      const grid = document.getElementById('commands-grid');
+      if (!searchEl || !grid) return;
+
+      const q = searchEl.value.toLowerCase().trim();
+      const filtered = ALL_COMMANDS.filter(c => {
+        const matchCat = activeCmdCategory === 'all' || c.cat === activeCmdCategory;
+        const matchQuery = !q || c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.perm.toLowerCase().includes(q);
+        return matchCat && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm">No commands matched "<span class="text-white font-mono">${escapeHtml(q)}</span>".</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(c => {
+        const isPrefix = c.name.startsWith('&');
+        const badgeColor = isPrefix ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-discord-blurple/20 text-indigo-300 border-discord-blurple/30';
+        const safeCmd = c.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+          <div onclick="copyCommand('${safeCmd}')" class="glass-card rounded-xl p-4 cursor-pointer group flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <code class="text-sm font-bold ${isPrefix ? 'text-discord-gold' : 'text-discord-cyan'} group-hover:underline break-all">${escapeHtml(c.name)}</code>
+                <span class="shrink-0 px-2 py-0.5 rounded border text-[10px] font-semibold ${badgeColor}">${escapeHtml(c.perm)}</span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(c.desc)}</p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-500 group-hover:text-slate-300 transition">
+              <span class="uppercase font-mono">${escapeHtml(c.cat)}</span>
+              <span>Click to copy 📋</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 7. FAQ & LEGAL MODALS ====================
+    function toggleFaq(idx) {
+      const body = document.getElementById(`faq-body-${idx}`);
+      const icon = document.getElementById(`faq-icon-${idx}`);
+      if (!body || !icon) return;
+      const isHidden = body.classList.contains('hidden');
+      body.classList.toggle('hidden');
+      icon.textContent = isHidden ? '−' : '+';
+    }
+
+    function openLegalModal(type) {
+      const modal = document.getElementById('legal-modal');
+      const title = document.getElementById('legal-modal-title');
+      const body = document.getElementById('legal-modal-body');
+      if (!modal || !title || !body) return;
+
+      if (type === 'terms') {
+        title.textContent = 'Terms & Conditions';
+        body.innerHTML = `
+          <p><strong>1. Acceptance of Terms:</strong> By inviting or using the Meow Discord Bot ("Meow") in any Discord server, you agree to comply with Discord’s Terms of Service and Community Guidelines.</p>
+          <p><strong>2. Permitted Use:</strong> Meow is provided as an automated moderation and multi-language content filtering utility. Server administrators are solely responsible for configuring custom keywords, auto-delete rules, and timeout thresholds appropriately for their communities.</p>
+          <p><strong>3. Availability &amp; Liability:</strong> Meow is provided "as is" without warranties of uninterrupted uptime. The developers are not liable for accidental moderation actions resulting from misconfigured server rules or custom keyword patterns.</p>
+        `;
+      } else {
+        title.textContent = 'Privacy Policy';
+        body.innerHTML = `
+          <p><strong>1. Data Collected:</strong> To provide moderation logs, edit diffs, warning counters, and weekly leaderboards, Meow stores guild configuration IDs, flagged message snapshots, edit histories, and warning records partitioned strictly per Discord server.</p>
+          <p><strong>2. Data Isolation &amp; Security:</strong> All server records are isolated by guild ID and never shared, sold, or used to train external models.</p>
+          <p><strong>3. Data Removal:</strong> Server administrators can clear member warnings anytime via <code>/warn clear:True</code> or <code>&amp;clear-warns</code>, or mark flagged entries unflagged via <code>/unflag</code>.</p>
+        `;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeLegalModal() {
+      const modal = document.getElementById('legal-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function initApp() {
+      const kwInput = document.getElementById('custom-kw-input');
+      if (kwInput && !kwInput.dataset.bound) {
+        kwInput.dataset.bound = '1';
+        kwInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addSandboxKeyword();
+          }
+        });
+      }
+      renderSandboxKeywords();
+      runSandbox();
+      renderDeckOverview();
+      filterCommands();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
